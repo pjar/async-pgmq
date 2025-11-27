@@ -1,0 +1,155 @@
+module PGMQ
+  VERSION: String
+
+  def self.configuration: () -> Configuration
+  def self.configure: () { (Configuration) -> void } -> void
+  def self.reset_configuration!: () -> Configuration
+
+  class Error < StandardError
+  end
+
+  class ConnectionError < Error
+  end
+
+  class QueueNotFoundError < Error
+  end
+
+  class QueueExistsError < Error
+  end
+
+  class MessageNotFoundError < Error
+  end
+
+  class InvalidQueueNameError < Error
+  end
+
+  class TransactionError < Error
+  end
+
+  class TimeoutError < Error
+  end
+
+  class PoolExhaustedError < Error
+  end
+
+  class Configuration
+    attr_accessor database_url: String?
+    attr_accessor pool_size: Integer
+    attr_accessor pool_timeout: Float
+    attr_accessor logger: untyped
+    attr_accessor log_queries: bool
+
+    def initialize: () -> void
+  end
+
+  module SQL
+    def self.create_queue: (String | Symbol name) -> [String, Array[String]]
+    def self.drop_queue: (String | Symbol name) -> [String, Array[String]]
+    def self.send: (String | Symbol queue, String message) -> [String, Array[String | untyped]]
+    def self.send_with_delay: (String | Symbol queue, String message, Integer delay) -> [String, Array[untyped]]
+    def self.read: (String | Symbol queue, Integer vt, ?Integer qty) -> [String, Array[untyped]]
+    def self.read_with_poll: (String | Symbol queue, Integer vt, Integer qty, Integer max_poll_seconds, Integer poll_interval_ms) -> [String, Array[untyped]]
+    def self.pop: (String | Symbol queue) -> [String, Array[String]]
+    def self.delete: (String | Symbol queue, Integer msg_id) -> [String, Array[untyped]]
+    def self.archive: (String | Symbol queue, Integer msg_id) -> [String, Array[untyped]]
+    def self.purge_queue: (String | Symbol queue) -> [String, Array[String]]
+    def self.list_queues: () -> [String, Array[untyped]]
+    def self.metrics: (String | Symbol queue) -> [String, Array[String]]
+    def self.set_vt: (String | Symbol queue, Integer msg_id, Integer vt) -> [String, Array[untyped]]
+  end
+
+  class Message
+    attr_reader id: Integer
+    attr_reader read_count: Integer
+    attr_reader enqueued_at: Time?
+    attr_reader vt: Time?
+    attr_reader message: Hash[Symbol, untyped]
+
+    def initialize: (Hash[String, untyped] row) -> void
+    def visible?: () -> bool
+    def age: () -> Float
+    def to_h: () -> Hash[Symbol, untyped]
+
+    private
+    def parse_time: (untyped value) -> Time?
+  end
+
+  class Connection
+    def initialize: (untyped pg_connection) -> void
+    def execute: (String sql, ?Array[untyped] params) -> untyped
+    def transaction: () { (Connection) -> untyped } -> untyped
+    def close: () -> void
+    def finished?: () -> bool
+  end
+
+  class Pool
+    def initialize: (database_url: String, ?size: Integer, ?timeout: Float) -> void
+    def acquire: () { (Connection) -> untyped } -> untyped
+    def close: () -> void
+  end
+
+  class Queue
+    attr_reader name: String
+    attr_reader client: Client
+
+    def initialize: (String | Symbol name, Client client) -> void
+    def send: (untyped message, ?delay: Integer?) -> Integer
+    def read: (?vt: Integer, ?limit: Integer) -> Array[Message]
+    def pop: () -> Message?
+    def delete: (Integer msg_id) -> bool
+    def archive: (Integer msg_id) -> bool
+    def set_vt: (Integer msg_id, Integer vt) -> Message?
+    def purge: () -> Integer
+    def metrics: () -> Hash[String, untyped]?
+    def subscribe: (?vt: Integer, ?poll_interval: Float) ?{ (Message) -> void } -> Consumer
+
+    private
+    def validate_name!: () -> void
+  end
+
+  class Client
+    attr_reader pool: Pool
+
+    def initialize: (?database_url: String?, ?pool_size: Integer?) -> void
+    def queue: (String | Symbol name) -> Queue
+    def []: (String | Symbol name) -> Queue
+    def create_queue: (String | Symbol name) -> Queue
+    def drop_queue: (String | Symbol name) -> bool
+    def list_queues: () -> Array[String]
+    def execute: (String sql, ?Array[untyped] params) -> untyped
+    def transaction: () { (Connection) -> untyped } -> untyped
+    def close: () -> void
+  end
+
+  class Consumer
+    def initialize: (Queue queue, ?vt: Integer, ?poll_interval: Float) ?{ (Message) -> void } -> void
+    def start: () -> untyped
+    def stop: () -> void
+    def each: () { (Message) -> void } -> void
+            | () -> Enumerator[Message, void]
+
+    private
+    def process_message: (Message msg) -> void
+  end
+
+  module Sync
+    class Client
+      def initialize: (**untyped options) -> void
+      def queue: (String | Symbol name) -> Queue
+      def create_queue: (String | Symbol name) -> Queue
+      def drop_queue: (String | Symbol name) -> untyped
+      def list_queues: () -> Array[String]
+      def close: () -> void
+    end
+
+    class Queue
+      def initialize: (String | Symbol name, PGMQ::Client async_client) -> void
+      def send: (untyped message, ?delay: Integer?) -> Integer
+      def read: (?vt: Integer, ?limit: Integer) -> Array[Message]
+      def pop: () -> Message?
+      def delete: (Integer msg_id) -> bool
+      def archive: (Integer msg_id) -> bool
+      def purge: () -> Integer
+    end
+  end
+end
