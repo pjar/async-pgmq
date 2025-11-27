@@ -9,6 +9,17 @@ module PGMQ
       @created_at = Time.now
     end
 
+    # Required by async-pool - returns how many concurrent uses this resource supports
+    # PostgreSQL connections can only handle one query at a time
+    def concurrency
+      1
+    end
+
+    # Required by async-pool - checks if connection is reusable
+    def reusable?
+      !finished?
+    end
+
     def execute(sql, params = [])
       @conn.exec_params(sql, params)
     rescue PG::ConnectionBad, PG::UnableToSend => e

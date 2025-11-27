@@ -28,7 +28,7 @@ class TestSQL < Minitest::Test
 
   def test_send_with_delay
     sql, params = PGMQ::SQL.send_with_delay("my_queue", '{"foo": "bar"}', 60)
-    assert_equal "SELECT pgmq.send($1, $2::jsonb, $3)", sql
+    assert_equal "SELECT pgmq.send($1::text, $2::jsonb, $3::integer)", sql
     assert_equal ["my_queue", '{"foo": "bar"}', 60], params
   end
 
@@ -57,13 +57,13 @@ class TestSQL < Minitest::Test
 
   def test_delete
     sql, params = PGMQ::SQL.delete("my_queue", 123)
-    assert_equal "SELECT pgmq.delete($1, $2)", sql
+    assert_equal "SELECT pgmq.delete($1::text, $2::bigint)", sql
     assert_equal ["my_queue", 123], params
   end
 
   def test_archive
     sql, params = PGMQ::SQL.archive("my_queue", 123)
-    assert_equal "SELECT pgmq.archive($1, $2)", sql
+    assert_equal "SELECT pgmq.archive($1::text, $2::bigint)", sql
     assert_equal ["my_queue", 123], params
   end
 

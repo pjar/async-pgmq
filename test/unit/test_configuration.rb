@@ -8,6 +8,11 @@ class TestConfiguration < Minitest::Test
   end
 
   def test_default_values
+    # Temporarily clear DATABASE_URL to test default behavior
+    original = ENV["DATABASE_URL"]
+    ENV.delete("DATABASE_URL")
+    PGMQ.reset_configuration!
+
     config = PGMQ.configuration
 
     assert_nil config.database_url
@@ -15,6 +20,9 @@ class TestConfiguration < Minitest::Test
     assert_equal 5.0, config.pool_timeout
     assert_nil config.logger
     assert_equal false, config.log_queries
+  ensure
+    ENV["DATABASE_URL"] = original
+    PGMQ.reset_configuration!
   end
 
   def test_configure_block

@@ -17,7 +17,7 @@ module PGMQ
     end
 
     def send_with_delay(queue, message, delay)
-      ["SELECT pgmq.send($1, $2::jsonb, $3)", [queue.to_s, message, delay]]
+      ["SELECT pgmq.send($1::text, $2::jsonb, $3::integer)", [queue.to_s, message, delay]]
     end
 
     def read(queue, vt, qty = 1)
@@ -34,11 +34,11 @@ module PGMQ
     end
 
     def delete(queue, msg_id)
-      ["SELECT pgmq.delete($1, $2)", [queue.to_s, msg_id]]
+      ["SELECT pgmq.delete($1::text, $2::bigint)", [queue.to_s, msg_id]]
     end
 
     def archive(queue, msg_id)
-      ["SELECT pgmq.archive($1, $2)", [queue.to_s, msg_id]]
+      ["SELECT pgmq.archive($1::text, $2::bigint)", [queue.to_s, msg_id]]
     end
 
     def purge_queue(queue)
