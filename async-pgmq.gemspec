@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
 
   spec.summary = "Async-first Ruby client for PGMQ (PostgreSQL Message Queue)"
   spec.description = "A high-performance, async-first Ruby gem for PGMQ using the Socketry async ecosystem and fiber-based concurrency."
-  spec.homepage = "https://github.com/jarekplonski/async-pgmq"
+  spec.homepage = "https://github.com/pjar/async-pgmq"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2.0"
 

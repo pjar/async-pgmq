@@ -40,4 +40,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Thread-safe operations
 - PostgreSQL 12+ compatibility
 
-[0.1.0]: https://github.com/jarekplonski/async-pgmq/releases/tag/v0.1.0
+[0.1.0]: https://github.com/pjar/async-pgmq/releases/tag/v0.1.0
