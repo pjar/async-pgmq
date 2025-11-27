@@ -6,3 +6,20 @@
 /pkg/
 /spec/reports/
 /tmp/
+
+# Gem build artifacts
+*.gem
+
+# RBS
+/.gem_rbs_collection/
+
+# IDE
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

@@ -21,4 +21,24 @@ Minitest::TestTask.create(:integration) do |t|
   t.test_globs = ["test/integration/**/*_test.rb", "test/integration/**/test_*.rb"]
 end
 
+desc "Build the gem"
+task :build do
+  sh "gem build async-pgmq.gemspec"
+end
+
+desc "Install the gem locally"
+task :install => :build do
+  sh "gem install pkg/async-pgmq-*.gem"
+end
+
+desc "Clean build artifacts"
+task :clean do
+  sh "rm -rf pkg/*.gem"
+end
+
+desc "Generate YARD documentation"
+task :doc do
+  sh "yard doc"
+end
+
 task default: :test

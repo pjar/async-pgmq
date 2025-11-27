@@ -1,3 +1,4 @@
+# Type signatures for async-pgmq gem
 module PGMQ
   VERSION: String
 
@@ -5,6 +6,7 @@ module PGMQ
   def self.configure: () { (Configuration) -> void } -> void
   def self.reset_configuration!: () -> Configuration
 
+  # Error classes
   class Error < StandardError
   end
 
@@ -32,6 +34,7 @@ module PGMQ
   class PoolExhaustedError < Error
   end
 
+  # Configuration class for global settings
   class Configuration
     attr_accessor database_url: String?
     attr_accessor pool_size: Integer
@@ -42,6 +45,7 @@ module PGMQ
     def initialize: () -> void
   end
 
+  # SQL query builder module
   module SQL
     def self.create_queue: (String | Symbol name) -> [String, Array[String]]
     def self.drop_queue: (String | Symbol name) -> [String, Array[String]]
@@ -58,6 +62,7 @@ module PGMQ
     def self.set_vt: (String | Symbol queue, Integer msg_id, Integer vt) -> [String, Array[untyped]]
   end
 
+  # Message class representing a PGMQ message
   class Message
     attr_reader id: Integer
     attr_reader read_count: Integer
@@ -71,23 +76,43 @@ module PGMQ
     def to_h: () -> Hash[Symbol, untyped]
 
     private
+
     def parse_time: (untyped value) -> Time?
   end
 
+  # Connection wrapper for PostgreSQL connections
   class Connection
+    attr_reader created_at: Time
+
     def initialize: (untyped pg_connection) -> void
+    def concurrency: () -> Integer
+    def reusable?: () -> bool
     def execute: (String sql, ?Array[untyped] params) -> untyped
     def transaction: () { (Connection) -> untyped } -> untyped
     def close: () -> void
     def finished?: () -> bool
+    def alive?: () -> bool
+    def viable?: () -> bool
+    def reset: () -> void
   end
 
+  # Connection pool for managing PostgreSQL connections
   class Pool
+    attr_reader size: Integer
+    attr_reader timeout: Float
+
     def initialize: (database_url: String, ?size: Integer, ?timeout: Float) -> void
     def acquire: () { (Connection) -> untyped } -> untyped
     def close: () -> void
+    def closed?: () -> bool
+    def stats: () -> Hash[Symbol, untyped]
+
+    private
+
+    def create_connection: () -> Connection
   end
 
+  # Queue class for interacting with a specific PGMQ queue
   class Queue
     attr_reader name: String
     attr_reader client: Client
@@ -104,13 +129,15 @@ module PGMQ
     def subscribe: (?vt: Integer, ?poll_interval: Float) ?{ (Message) -> void } -> Consumer
 
     private
+
     def validate_name!: () -> void
   end
 
+  # Client class for managing PGMQ operations
   class Client
     attr_reader pool: Pool
 
-    def initialize: (?database_url: String?, ?pool_size: Integer?) -> void
+    def initialize: (?database_url: String?, ?pool_size: Integer?, **untyped options) -> void
     def queue: (String | Symbol name) -> Queue
     def []: (String | Symbol name) -> Queue
     def create_queue: (String | Symbol name) -> Queue
@@ -121,18 +148,94 @@ module PGMQ
     def close: () -> void
   end
 
+  # Consumer class for async message consumption
   class Consumer
-    def initialize: (Queue queue, ?vt: Integer, ?poll_interval: Float) ?{ (Message) -> void } -> void
+    attr_reader task: untyped
+
+    DEFAULT_MAX_RETRIES: Integer
+    DEFAULT_BASE_BACKOFF: Float
+    DEFAULT_MAX_BACKOFF: Float
+
+    def initialize: (
+      Queue queue,
+      ?vt: Integer,
+      ?poll_interval: Float,
+      ?max_retries: Integer,
+      ?base_backoff: Float,
+      ?max_backoff: Float,
+      ?on_error: Proc?,
+      ?on_connection_error: Proc?,
+      ?on_processing_error: Proc?
+    ) ?{ (Message) -> void } -> void
+
     def start: () -> untyped
     def stop: () -> void
     def each: () { (Message) -> void } -> void
             | () -> Enumerator[Message, void]
+    def running?: () -> bool
 
     private
+
+    def consume_loop: (untyped task) -> void
     def process_message: (Message msg) -> void
+    def handle_connection_error: (untyped error, untyped task) -> void
+    def handle_general_error: (untyped error, untyped task) -> void
+    def handle_processing_error: (untyped error, Message message) -> void
+    def calculate_backoff: (Integer attempt) -> Float
+    def log_error: (String message) -> void
   end
 
+  # Worker base class for job processing
+  class Worker
+    def self.queue_name: () -> String?
+    def self.queue_name=: (String?) -> String?
+    def self.visibility_timeout: () -> Integer?
+    def self.visibility_timeout=: (Integer?) -> Integer?
+    def self.poll_interval: () -> Float?
+    def self.poll_interval=: (Float?) -> Float?
+    def self.concurrency: () -> Integer?
+    def self.concurrency=: (Integer?) -> Integer?
+
+    def self.queue: (String | Symbol name) -> String
+    def self.vt: (Integer seconds) -> Integer
+    def self.interval: (Numeric seconds) -> Numeric
+    def self.threads: (Integer count) -> Integer
+
+    attr_reader message: Message
+    attr_reader queue: Queue
+
+    def initialize: (queue: Queue, message: Message) -> void
+    def perform: () -> void
+    def body: () -> Hash[Symbol, untyped]
+    def msg_id: () -> Integer
+  end
+
+  # Runner class for managing multiple workers
+  class Runner
+    attr_reader client: Client
+    attr_reader workers: Array[singleton(Worker)]
+    attr_reader logger: untyped
+
+    def initialize: (?database_url: String?, ?pool_size: Integer?, ?logger: untyped) -> void
+    def register: (singleton(Worker) worker_class) -> self
+    def run: () -> void
+    def stop: () -> void
+
+    private
+
+    def start_worker: (untyped barrier, singleton(Worker) worker_class) -> void
+    def fetch_messages: (Queue queue, Integer vt, Integer limit) -> Array[Message]
+    def process_message: (singleton(Worker) worker_class, Queue queue, Message message) -> void
+    def setup_signal_handlers: () -> void
+    def validate_worker!: (singleton(Worker) worker_class) -> void
+    def log_info: (String message) -> void
+    def log_error: (String message) -> void
+    def log_debug: (String message) -> void
+  end
+
+  # Synchronous wrappers module
   module Sync
+    # Synchronous client wrapper
     class Client
       def initialize: (**untyped options) -> void
       def queue: (String | Symbol name) -> Queue
@@ -142,11 +245,12 @@ module PGMQ
       def close: () -> void
     end
 
+    # Synchronous queue wrapper
     class Queue
       def initialize: (String | Symbol name, PGMQ::Client async_client) -> void
       def send: (untyped message, ?delay: Integer?) -> Integer
-      def read: (?vt: Integer, ?limit: Integer) -> Array[Message]
-      def pop: () -> Message?
+      def read: (?vt: Integer, ?limit: Integer) -> Array[PGMQ::Message]
+      def pop: () -> PGMQ::Message?
       def delete: (Integer msg_id) -> bool
       def archive: (Integer msg_id) -> bool
       def purge: () -> Integer
